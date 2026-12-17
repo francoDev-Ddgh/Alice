@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -70,8 +69,9 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Pantalla principal: cuatro cards apiladas de arriba abajo.
- * La primera y la última son estrechas; la segunda mide el doble y la tercera es la más ancha.
+ * Pantalla principal: cuatro cards a todo el ancho, apiladas de arriba abajo.
+ * La primera es corta; la segunda mide el doble; la tercera es la más larga;
+ * y la cuarta es como la primera.
  */
 @Composable
 private fun HomeScreen() {
@@ -81,30 +81,25 @@ private fun HomeScreen() {
             .verticalScroll(rememberScrollState())
             .systemBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         AliceCard(
-            widthFraction = 0.4f,
-            height = 180.dp,
+            height = 100.dp,
             title = "Tarjeta 1",
             description = "Descripción breve de la primera tarjeta."
         )
         AliceCard(
-            widthFraction = 0.8f,
-            height = 170.dp,
+            height = 200.dp,
             title = "Tarjeta 2",
             description = "Descripción breve de la segunda tarjeta."
         )
         AliceCard(
-            widthFraction = 1f,
-            height = 160.dp,
+            height = 300.dp,
             title = "Tarjeta 3",
             description = "Descripción breve de la tercera tarjeta."
         )
         AliceCard(
-            widthFraction = 0.4f,
-            height = 180.dp,
+            height = 100.dp,
             title = "Tarjeta 4",
             description = "Descripción breve de la cuarta tarjeta."
         )
@@ -113,14 +108,13 @@ private fun HomeScreen() {
 
 @Composable
 private fun AliceCard(
-    widthFraction: Float,
     height: Dp,
     title: String,
     description: String
 ) {
     Card(
         modifier = Modifier
-            .fillMaxWidth(widthFraction)
+            .fillMaxWidth()
             .height(height),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
