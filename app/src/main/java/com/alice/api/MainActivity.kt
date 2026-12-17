@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,8 +48,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -111,14 +113,12 @@ private fun AppScreen() {
 /** Barras opacas arriba y abajo (color sólido) con el contenido entre ambas. */
 @Composable
 private fun ScreenContent() {
-    var isServiceActive by remember { mutableStateOf(true) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Barra del sistema (Status bar inset)
+        // Barra de estado del sistema (Status bar inset)
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
@@ -126,11 +126,8 @@ private fun ScreenContent() {
                 .windowInsetsTopHeight(WindowInsets.systemBars)
         )
 
-        // Barra superior con icono y estado del servicio
-        ServiceHeaderBar(
-            isServiceActive = isServiceActive,
-            onToggleState = { isServiceActive = !isServiceActive }
-        )
+        // Barra superior: Nombre de la App ("Alice") a la izquierda y Engranaje de Configuración a la derecha
+        TopHeaderBar()
 
         Box(modifier = Modifier.weight(1f)) {
             HomeScreen()
@@ -147,51 +144,180 @@ private fun ScreenContent() {
 }
 
 /**
- * Barra superior (de hasta arriba, centrada en la parte izquierda):
- * Muestra el icono (sol brillando o nubes) y el texto correspondiente con soporte HTML.
- * Al pulsar en la barra se conmuta el estado para previsualizar ambos modos.
+ * Barra superior de la aplicación:
+ * - Parte izquierda: Nombre de la app ("Alice")
+ * - Parte derecha: Ícono de engranaje de configuración
  */
 @Composable
-private fun ServiceHeaderBar(
-    isServiceActive: Boolean,
-    onToggleState: () -> Unit
-) {
+private fun TopHeaderBar() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(GoldDeep)
-            .clickable { onToggleState() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Icono a la izquierda: Sol brillando (activo) o Nubes (inactivo)
-        Image(
-            painter = painterResource(
-                id = if (isServiceActive) R.drawable.sun else R.drawable.ic_clouds
-            ),
-            contentDescription = if (isServiceActive) "Sol brillando" else "Nubes",
-            modifier = Modifier.size(36.dp)
+        Text(
+            text = "Alice",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                color = Brown,
+                fontSize = 22.sp
+            )
         )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        IconButton(onClick = { /* Abrir configuración */ }) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_settings),
+                contentDescription = "Configuración",
+                tint = Brown,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
 
-        // Texto a la derecha, posicionado levemente hacia abajo (semi abajo)
+/**
+ * Pantalla principal con cuatro tarjetas a todo el ancho:
+ * - Tarjeta 1: Contiene el estado del servicio (Sol o Nube realista) y el texto descriptivo
+ *   que abarca desde el ícono hasta el final de la tarjeta.
+ * - Tarjeta 2, 3 y 4: Tarjetas siguientes con diferentes alturas.
+ */
+@Composable
+private fun HomeScreen() {
+    var isServiceActive by remember { mutableStateOf(true) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Tarjeta 1: Estado del servicio
+        Card1ServiceStatus(
+            isServiceActive = isServiceActive,
+            onToggleState = { isServiceActive = !isServiceActive }
+        )
+
+        // Tarjeta 2
+        AliceCard(
+            height = 200.dp,
+            title = "Tarjeta 2",
+            description = "Descripción breve de la segunda tarjeta."
+        )
+
+        // Tarjeta 3
+        AliceCard(
+            height = 300.dp,
+            title = "Tarjeta 3",
+            description = "Descripción breve de la tercera tarjeta."
+        )
+
+        // Tarjeta 4
+        AliceCard(
+            height = 100.dp,
+            title = "Tarjeta 4",
+            description = "Descripción breve de la cuarta tarjeta."
+        )
+    }
+}
+
+/**
+ * Tarjeta 1:
+ * - Parte izquierda: Sol brillando (activo) o Nube realista (inactivo).
+ * - Texto a la derecha: Abarca desde el ícono hasta el final de la tarjeta.
+ * Al tocar la tarjeta se conmuta entre estado activo e inactivo.
+ */
+@Composable
+private fun Card1ServiceStatus(
+    isServiceActive: Boolean,
+    onToggleState: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(115.dp)
+            .clickable { onToggleState() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Ícono a la izquierda: Sol o Nube realista
+            Image(
+                painter = painterResource(
+                    id = if (isServiceActive) R.drawable.sun else R.drawable.clouds_real
+                ),
+                contentDescription = if (isServiceActive) "Sol brillando" else "Nube realista",
+                modifier = Modifier.size(52.dp)
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Texto a la derecha que abarca el resto de la tarjeta
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val htmlText = if (isServiceActive) {
+                    "<b>Alice Service</b> Is Running As <i>Shell</i>"
+                } else {
+                    "<b>Service</b> Is <i>Inactive</i>"
+                }
+
+                Text(
+                    text = AnnotatedString.fromHtml(htmlText),
+                    color = Brown,
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AliceCard(
+    height: Dp,
+    title: String,
+    description: String
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+    ) {
         Column(
             modifier = Modifier
-                .padding(top = 4.dp),
-            verticalArrangement = Arrangement.Center
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            val htmlText = if (isServiceActive) {
-                "<b>Alice Service</b> Is Running As <i>Shell</i>"
-            } else {
-                "<b>Service</b> Is <i>Inactive</i>"
-            }
-
             Text(
-                text = AnnotatedString.fromHtml(htmlText),
-                color = Brown,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                text = title,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = BrownSoft
             )
         }
     }
@@ -234,79 +360,6 @@ private fun OpeningSunAnimation() {
                         scaleX = scale.value
                         scaleY = scale.value
                     }
-            )
-        }
-    }
-}
-
-/**
- * Pantalla principal: cuatro cards a todo el ancho, apiladas de arriba abajo.
- * La primera es corta; la segunda mide el doble; la tercera es la más larga;
- * y la cuarta es como la primera.
- */
-@Composable
-private fun HomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        AliceCard(
-            height = 100.dp,
-            title = "Tarjeta 1",
-            description = "Descripción breve de la primera tarjeta."
-        )
-        AliceCard(
-            height = 200.dp,
-            title = "Tarjeta 2",
-            description = "Descripción breve de la segunda tarjeta."
-        )
-        AliceCard(
-            height = 300.dp,
-            title = "Tarjeta 3",
-            description = "Descripción breve de la tercera tarjeta."
-        )
-        AliceCard(
-            height = 100.dp,
-            title = "Tarjeta 4",
-            description = "Descripción breve de la cuarta tarjeta."
-        )
-    }
-}
-
-@Composable
-private fun AliceCard(
-    height: Dp,
-    title: String,
-    description: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = BrownSoft
             )
         }
     }
