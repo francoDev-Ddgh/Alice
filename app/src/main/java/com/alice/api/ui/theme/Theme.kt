@@ -1,39 +1,25 @@
 package com.alice.api.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme()
-private val LightColorScheme = lightColorScheme()
+// Paleta fija de Alice: fondo dorado-naranja y superficies beige.
+private val AliceColorScheme = lightColorScheme(
+    primary = Gold,
+    onPrimary = Brown,
+    background = Gold,
+    onBackground = Brown,
+    surface = Beige,
+    onSurface = Brown,
+    surfaceVariant = Beige,
+    onSurfaceVariant = BrownSoft
+)
 
-/**
- * Tema de Alice. En Android 12+ usa los colores dinámicos del fondo de pantalla
- * (Material You); en versiones anteriores, la paleta por defecto de Material 3.
- */
 @Composable
-fun AliceTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
+fun AliceTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = AliceColorScheme,
         typography = AliceTypography,
         content = content
     )
