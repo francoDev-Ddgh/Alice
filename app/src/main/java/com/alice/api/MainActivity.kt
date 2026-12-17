@@ -10,9 +10,11 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
@@ -42,12 +45,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.alice.api.ui.theme.AliceTheme
+import com.alice.api.ui.theme.Brown
 import com.alice.api.ui.theme.BrownSoft
 import com.alice.api.ui.theme.Gold
 import com.alice.api.ui.theme.GoldDeep
@@ -103,26 +111,89 @@ private fun AppScreen() {
 /** Barras opacas arriba y abajo (color sólido) con el contenido entre ambas. */
 @Composable
 private fun ScreenContent() {
+    var isServiceActive by remember { mutableStateOf(true) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // Barra del sistema (Status bar inset)
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(GoldDeep)
                 .windowInsetsTopHeight(WindowInsets.systemBars)
         )
+
+        // Barra superior con icono y estado del servicio
+        ServiceHeaderBar(
+            isServiceActive = isServiceActive,
+            onToggleState = { isServiceActive = !isServiceActive }
+        )
+
         Box(modifier = Modifier.weight(1f)) {
             HomeScreen()
         }
+
+        // Barra inferior del sistema (Navigation bar inset)
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(GoldDeep)
                 .windowInsetsBottomHeight(WindowInsets.systemBars)
         )
+    }
+}
+
+/**
+ * Barra superior (de hasta arriba, centrada en la parte izquierda):
+ * Muestra el icono (sol brillando o nubes) y el texto correspondiente con soporte HTML.
+ * Al pulsar en la barra se conmuta el estado para previsualizar ambos modos.
+ */
+@Composable
+private fun ServiceHeaderBar(
+    isServiceActive: Boolean,
+    onToggleState: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(GoldDeep)
+            .clickable { onToggleState() }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Icono a la izquierda: Sol brillando (activo) o Nubes (inactivo)
+        Image(
+            painter = painterResource(
+                id = if (isServiceActive) R.drawable.sun else R.drawable.ic_clouds
+            ),
+            contentDescription = if (isServiceActive) "Sol brillando" else "Nubes",
+            modifier = Modifier.size(36.dp)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Texto a la derecha, posicionado levemente hacia abajo (semi abajo)
+        Column(
+            modifier = Modifier
+                .padding(top = 4.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            val htmlText = if (isServiceActive) {
+                "<b>Alice Service</b> Is Running As <i>Shell</i>"
+            } else {
+                "<b>Service</b> Is <i>Inactive</i>"
+            }
+
+            Text(
+                text = AnnotatedString.fromHtml(htmlText),
+                color = Brown,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
