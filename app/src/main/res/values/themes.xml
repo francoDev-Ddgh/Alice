@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Solo fija el fondo de la ventana en dorado: evita el destello blanco al abrir y
+         da color a la pantalla de inicio del sistema. Toda la UI se dibuja con Compose. -->
+    <style name="Theme.Alice" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5A623</item>
+        <item name="android:statusBarColor">#E8740A</item>
+        <item name="android:navigationBarColor">#E8740A</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

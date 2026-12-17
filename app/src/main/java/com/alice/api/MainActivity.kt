@@ -4,23 +4,44 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,42 +49,121 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.alice.api.ui.theme.AliceTheme
 import com.alice.api.ui.theme.BrownSoft
+import com.alice.api.ui.theme.Gold
+import com.alice.api.ui.theme.GoldDeep
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setupEdgeToEdge()
+        setupWindow()
         setContent {
             AliceTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    HomeScreen()
-                }
+                AppScreen()
             }
         }
     }
 
     /**
-     * Edge-to-edge: el contenido se dibuja detrás de las barras del sistema,
-     * que quedan transparentes. Los insets se aplican en la propia UI (systemBarsPadding).
+     * La ventana se extiende bajo las barras del sistema (edge-to-edge). Como Android 15+
+     * ignora los colores de esas barras, la app pinta las zonas ella misma con color sólido.
      */
-    private fun setupEdgeToEdge() {
+    private fun setupWindow() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        // Solo tienen efecto en versiones anteriores a Android 15
         @Suppress("DEPRECATION")
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.statusBarColor = android.graphics.Color.parseColor("#E8740A")
         @Suppress("DEPRECATION")
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.parseColor("#E8740A")
 
-        // Iconos oscuros sobre el fondo dorado
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        // Iconos oscuros sobre el dorado
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         // Sin la barra de contraste gris bajo la barra de navegación
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
+        }
+    }
+}
+
+/** Pantalla completa: el contenido y, encima, la animación de apertura. */
+@Composable
+private fun AppScreen() {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScreenContent()
+        OpeningSunAnimation()
+    }
+}
+
+/** Barras opacas arriba y abajo (color sólido) con el contenido entre ambas. */
+@Composable
+private fun ScreenContent() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GoldDeep)
+                .windowInsetsTopHeight(WindowInsets.systemBars)
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            HomeScreen()
+        }
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GoldDeep)
+                .windowInsetsBottomHeight(WindowInsets.systemBars)
+        )
+    }
+}
+
+/** Animación de apertura: el sol gira sobre sí mismo y se funde con la pantalla. */
+@Composable
+private fun OpeningSunAnimation() {
+    var finished by remember { mutableStateOf(false) }
+    val rotation = remember { Animatable(0f) }
+    val scale = remember { Animatable(0.5f) }
+    val overlayAlpha = remember { Animatable(1f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            scale.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+        }
+        // Dos vueltas completas sobre su propio eje
+        rotation.animateTo(720f, tween(1500, easing = LinearOutSlowInEasing))
+        overlayAlpha.animateTo(0f, tween(450))
+        finished = true
+    }
+
+    if (!finished) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Gold)
+                .alpha(overlayAlpha.value),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.sun),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(220.dp)
+                    .graphicsLayer {
+                        rotationZ = rotation.value
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+            )
         }
     }
 }
@@ -79,7 +179,6 @@ private fun HomeScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .systemBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -146,6 +245,6 @@ private fun AliceCard(
 @Composable
 private fun HomeScreenPreview() {
     AliceTheme {
-        HomeScreen()
+        ScreenContent()
     }
 }
