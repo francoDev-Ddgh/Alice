@@ -3,7 +3,6 @@ package com.alice.api
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +18,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Con targetSdk 35+ el sistema aplica edge-to-edge automáticamente,
+        // por lo que no hace falta llamar a enableEdgeToEdge().
         setContent {
             AliceTheme {
                 Surface(
