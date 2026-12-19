@@ -9,6 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -34,11 +35,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,9 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -222,11 +224,10 @@ private fun HomeScreen() {
             onToggleState = { isServiceActive = !isServiceActive }
         )
 
-        AliceCard(
-            height = 160.dp,
-            iconRes = R.drawable.ic_sun_glowing,
-            title = "Comandos rápidos",
-            description = "Accesos directos a las acciones que más usas."
+        Card2ServiceControls(
+            isServiceActive = isServiceActive,
+            onStartService = { isServiceActive = true },
+            onStopService = { isServiceActive = false }
         )
 
         AliceCard(
@@ -341,18 +342,16 @@ private fun Card1ServiceStatus(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                val htmlText = if (isServiceActive) {
-                    "<b>Alice Service</b> Is Running As <i>Shell</i>"
-                } else {
-                    "<b>Service</b> Is <i>Inactive</i>"
-                }
-
                 Text(
-                    text = AnnotatedString.fromHtml(htmlText),
+                    text = if (isServiceActive) {
+                        "Alice Service Is Running As Shell"
+                    } else {
+                        "Service Is Inactive"
+                    },
                     color = Brown,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Normal
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -362,6 +361,74 @@ private fun Card1ServiceStatus(
                     color = BrownSoft,
                     fontSize = 12.sp
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Tarjeta 2: control del servicio con dos botones a todo el ancho.
+ * No lleva descripción, solo las acciones de iniciar y detener.
+ */
+@Composable
+private fun Card2ServiceControls(
+    isServiceActive: Boolean,
+    onStartService: () -> Unit,
+    onStopService: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = onStartService,
+                enabled = !isServiceActive,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoldDeep,
+                    contentColor = Brown
+                )
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_sun_glowing),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Iniciar Servicio", fontWeight = FontWeight.SemiBold)
+            }
+
+            OutlinedButton(
+                onClick = onStopService,
+                enabled = isServiceActive,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_clouds),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Detener Servicio", fontWeight = FontWeight.SemiBold)
             }
         }
     }
