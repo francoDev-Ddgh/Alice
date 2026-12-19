@@ -10,6 +10,7 @@ val GoldDeep = Color(0xFFE8740A)
 // Estado del servicio.
 val ActiveGreen = Color(0xFF2E7D32)
 val InactiveGray = Color(0xFF8A7A5C)
+val ErrorRed = Color(0xFFB3261E)
 
 // Beige cálido para las cards.
 val Beige = Color(0xFFF5EFDC)

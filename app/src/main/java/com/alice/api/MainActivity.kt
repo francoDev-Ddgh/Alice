@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,20 +67,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.alice.api.adb.AdbConnectionManager
+import com.alice.api.adb.AdbConnectionState
 import com.alice.api.ui.theme.ActiveGreen
 import com.alice.api.ui.theme.AliceTheme
 import com.alice.api.ui.theme.Beige
 import com.alice.api.ui.theme.Brown
 import com.alice.api.ui.theme.BrownSoft
+import com.alice.api.ui.theme.ErrorRed
 import com.alice.api.ui.theme.Gold
 import com.alice.api.ui.theme.GoldDeep
 import com.alice.api.ui.theme.GoldLight
 import com.alice.api.ui.theme.InactiveGray
-import java.net.InetSocketAddress
-import java.net.Socket
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -216,7 +216,8 @@ private fun TopHeaderBar() {
  */
 @Composable
 private fun HomeScreen() {
-    val connection = remember { AdbConnectionManager() }
+    val context = LocalContext.current
+    val connection = remember { AdbConnectionManager(context) }
     val scope = rememberCoroutineScope()
     val state = connection.state
 
@@ -268,6 +269,7 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
         targetValue = when {
             isServiceActive -> ActiveGreen
             isScanning -> GoldDeep
+            state is AdbConnectionState.Error -> ErrorRed
             else -> InactiveGray
         },
         animationSpec = tween(400),
@@ -282,19 +284,24 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
         animationSpec = tween(400),
         label = "iconBackground"
     )
-    val statusLabel = when {
-        isServiceActive -> "SERVICIO ACTIVO"
-        isScanning -> "CONECTANDO"
-        else -> "SERVICIO INACTIVO"
+    val statusLabel = when (state) {
+        is AdbConnectionState.Connected -> "SERVICIO ACTIVO"
+        is AdbConnectionState.Scanning -> "CONECTANDO"
+        is AdbConnectionState.Error -> "ERROR DE CONEXIÓN"
+        is AdbConnectionState.NotFound, is AdbConnectionState.Disconnected ->
+            "SERVICIO INACTIVO"
     }
-    val statusText = when {
-        isServiceActive -> "Alice Service Is Running As Shell"
-        isScanning -> "Buscando conexión ADB..."
-        else -> "Service Is Inactive"
+    val statusText = when (state) {
+        is AdbConnectionState.Connected -> "Alice Service Is Running As Shell"
+        is AdbConnectionState.Scanning -> "Buscando conexión ADB..."
+        is AdbConnectionState.Error -> "No se pudo autenticar ADB"
+        is AdbConnectionState.NotFound, is AdbConnectionState.Disconnected ->
+            "Service Is Inactive"
     }
     val hintText = when (state) {
         is AdbConnectionState.Connected -> "Puerto ${state.port}"
-        is AdbConnectionState.Scanning -> "Probando 5555 y 5554"
+        is AdbConnectionState.Scanning -> "Probando 5555 y 5554 · Autoriza si aparece el diálogo"
+        is AdbConnectionState.Error -> state.message
         is AdbConnectionState.NotFound -> "Sin ADB en 5555 ni 5554"
         is AdbConnectionState.Disconnected -> "Sin conexión"
     }
@@ -595,85 +602,6 @@ private fun AboutCard() {
                 fontSize = 12.sp
             )
         }
-    }
-}
-
-/** Puerto ADB por defecto y puerto alternativo que se prueban al conectar. */
-private const val DEFAULT_ADB_PORT = 5555
-private const val ALTERNATE_ADB_PORT = 5554
-
-/** Host local: la app se conecta al ADB del propio dispositivo. */
-private const val ADB_HOST = "127.0.0.1"
-private const val ADB_CONNECT_TIMEOUT_MS = 500
-
-/** Estado de la conexión de la app con los puertos ADB. */
-private sealed interface AdbConnectionState {
-    data object Disconnected : AdbConnectionState
-    data object Scanning : AdbConnectionState
-    data class Connected(val port: Int) : AdbConnectionState
-    data object NotFound : AdbConnectionState
-}
-
-/**
- * Administra la conexión TCP de la app con adbd (no con el servidor adb).
- * Por defecto prueba el puerto 5555 y, si no responde, el 5554.
- */
-private class AdbConnectionManager {
-    var state by mutableStateOf<AdbConnectionState>(AdbConnectionState.Disconnected)
-        private set
-
-    private var socket: Socket? = null
-    private var requestId = 0
-
-    suspend fun connect(
-        ports: List<Int> = listOf(DEFAULT_ADB_PORT, ALTERNATE_ADB_PORT)
-    ) {
-        closeSocket()
-        val id = ++requestId
-        state = AdbConnectionState.Scanning
-
-        val result = withContext(Dispatchers.IO) {
-            ports.firstNotNullOfOrNull { port ->
-                val candidate = Socket()
-                val connected = runCatching {
-                    candidate.connect(
-                        InetSocketAddress(ADB_HOST, port),
-                        ADB_CONNECT_TIMEOUT_MS
-                    )
-                    candidate.tcpNoDelay = true
-                }.isSuccess
-                if (connected) {
-                    candidate to port
-                } else {
-                    runCatching { candidate.close() }
-                    null
-                }
-            }
-        }
-
-        // Si se pidió desconectar mientras se buscaba, se descarta el resultado.
-        if (id != requestId) {
-            runCatching { result?.first?.close() }
-            return
-        }
-
-        if (result == null) {
-            state = AdbConnectionState.NotFound
-        } else {
-            socket = result.first
-            state = AdbConnectionState.Connected(result.second)
-        }
-    }
-
-    fun disconnect() {
-        requestId++
-        closeSocket()
-        state = AdbConnectionState.Disconnected
-    }
-
-    private fun closeSocket() {
-        runCatching { socket?.close() }
-        socket = null
     }
 }
 
