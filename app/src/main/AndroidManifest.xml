@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Conexión TCP con los puertos ADB del dispositivo -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Notificaciones (en Android 13+ se pide en tiempo de ejecución) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -36,6 +39,11 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- Recibe el código de emparejamiento escrito en la notificación -->
+        <receiver
+            android:name=".pairing.PairingCodeReceiver"
+            android:exported="false" />
 
     </application>
 
