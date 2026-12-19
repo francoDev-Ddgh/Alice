@@ -1,9 +1,14 @@
 package com.alice.api
 
+import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -11,6 +16,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -67,8 +77,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.alice.api.adb.AdbConnectionManager
 import com.alice.api.adb.AdbConnectionState
+import com.alice.api.pairing.hasNotificationPermission
+import com.alice.api.pairing.openWirelessDebuggingSettings
+import com.alice.api.pairing.showPairingCodeNotification
 import com.alice.api.ui.theme.ActiveGreen
 import com.alice.api.ui.theme.AliceTheme
 import com.alice.api.ui.theme.Beige
@@ -119,18 +135,58 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Pantalla completa: el contenido y, encima, la animación de apertura. */
+private enum class AppDestination { Home, Pairing }
+
+/** Pantalla completa: la navegación, el contenido y encima la animación de apertura. */
 @Composable
 private fun AppScreen() {
+    var destination by remember { mutableStateOf(AppDestination.Home) }
+    val context = LocalContext.current
+    val connection = remember { AdbConnectionManager(context) }
+
+    // La conexión vive mientras la app esté en pantalla, no solo en Home.
+    DisposableEffect(Unit) {
+        onDispose { connection.disconnect() }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        ScreenContent()
+        AnimatedContent(
+            targetState = destination,
+            transitionSpec = {
+                if (targetState == AppDestination.Pairing) {
+                    (fadeIn(tween(300)) + slideInHorizontally(tween(350)) { it / 5 })
+                        .togetherWith(
+                            fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -it / 5 }
+                        )
+                } else {
+                    (fadeIn(tween(300)) + slideInHorizontally(tween(350)) { -it / 5 })
+                        .togetherWith(
+                            fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { it / 5 }
+                        )
+                }
+            },
+            label = "appNavigation"
+        ) { target ->
+            when (target) {
+                AppDestination.Home -> ScreenContent(
+                    connection = connection,
+                    onPair = { destination = AppDestination.Pairing }
+                )
+                AppDestination.Pairing -> PairingScreen(
+                    onBack = { destination = AppDestination.Home }
+                )
+            }
+        }
         OpeningSunAnimation()
     }
 }
 
 /** Barras opacas arriba y abajo (color sólido) con el contenido entre ambas. */
 @Composable
-private fun ScreenContent() {
+private fun ScreenContent(
+    connection: AdbConnectionManager,
+    onPair: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -148,7 +204,7 @@ private fun ScreenContent() {
         TopHeaderBar()
 
         Box(modifier = Modifier.weight(1f)) {
-            HomeScreen()
+            HomeScreen(connection = connection, onPair = onPair)
         }
 
         // Barra inferior del sistema (Navigation bar inset)
@@ -208,6 +264,213 @@ private fun TopHeaderBar() {
 }
 
 /**
+ * Pantalla de emparejamiento:
+ * - Concede el permiso de notificaciones.
+ * - Al concederlo, ese botón se transforma en el acceso a depuración inalámbrica.
+ * - Queda una notificación esperando el código de emparejamiento.
+ */
+@Composable
+private fun PairingScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+
+    BackHandler(onBack = onBack)
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsGranted = granted
+        if (granted) showPairingCodeNotification(context)
+    }
+
+    // Si el permiso se concede desde Ajustes, se refleja al volver a la pantalla.
+    val lifecycleOwner = context as? LifecycleOwner
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsGranted = hasNotificationPermission(context)
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
+    // En cuanto hay permiso, la notificación queda esperando el código.
+    LaunchedEffect(notificationsGranted) {
+        if (notificationsGranted) showPairingCodeNotification(context)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(GoldLight, Gold)))
+    ) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GoldDeep)
+                .windowInsetsTopHeight(WindowInsets.systemBars)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GoldDeep)
+                .padding(start = 4.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_arrow_back),
+                    contentDescription = "Volver",
+                    tint = Brown,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Column {
+                Text(
+                    text = "Emparejar",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = Brown,
+                        fontSize = 24.sp,
+                        letterSpacing = (-0.5).sp
+                    )
+                )
+                Text(
+                    text = "Depuración inalámbrica",
+                    color = Brown.copy(alpha = 0.7f),
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                        .animateContentSize()
+                ) {
+                    Text(
+                        text = "Permisos y emparejamiento",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Brown
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Alice necesita permiso de notificaciones para mostrarte el campo donde ingresarás el código de emparejamiento.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrownSoft,
+                        lineHeight = 20.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Crossfade(
+                        targetState = notificationsGranted,
+                        animationSpec = tween(350),
+                        label = "notificationPermission"
+                    ) { granted ->
+                        if (granted) {
+                            OutlinedButton(
+                                onClick = { openWirelessDebuggingSettings(context) },
+                                modifier = Modifier.height(42.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
+                            ) {
+                                ActionButtonContent(
+                                    text = "Abrir depuración inalámbrica",
+                                    iconRes = R.drawable.ic_settings
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                },
+                                modifier = Modifier.height(42.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GoldDeep,
+                                    contentColor = Brown
+                                )
+                            ) {
+                                ActionButtonContent(
+                                    text = "Conceder permiso de notificaciones",
+                                    iconRes = R.drawable.ic_clouds
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                ) {
+                    Text(
+                        text = "Cómo emparejar",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Brown
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "1. Concede las notificaciones.\n" +
+                            "2. Abre depuración inalámbrica y activa «Emparejar dispositivo con código».\n" +
+                            "3. Toca «Emparejar con código» en la notificación e ingresa el código de 6 dígitos.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrownSoft,
+                        lineHeight = 20.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GoldDeep)
+                .windowInsetsBottomHeight(WindowInsets.systemBars)
+        )
+    }
+}
+
+/**
  * Pantalla principal con las tarjetas a todo el ancho:
  * - Tarjeta 1: estado de la conexión ADB (Sol o Nube) con el texto descriptivo.
  * - Tarjeta 2: iniciar/detener la conexión de la app.
@@ -215,19 +478,15 @@ private fun TopHeaderBar() {
  * - Tarjeta 4: información de la app.
  */
 @Composable
-private fun HomeScreen() {
-    val context = LocalContext.current
-    val connection = remember { AdbConnectionManager(context) }
+private fun HomeScreen(
+    connection: AdbConnectionManager,
+    onPair: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     val state = connection.state
 
     val isConnected = state is AdbConnectionState.Connected
     val isBusy = state is AdbConnectionState.Scanning
-
-    // Cierra el socket si la pantalla sale de composición.
-    DisposableEffect(Unit) {
-        onDispose { connection.disconnect() }
-    }
 
     Column(
         modifier = Modifier
@@ -247,6 +506,7 @@ private fun HomeScreen() {
         )
 
         Card3ConnectionControls(
+            onPair = onPair,
             onStartDirectly = { scope.launch { connection.connect() } }
         )
 
@@ -467,6 +727,7 @@ private fun Card2ServiceControls(
  */
 @Composable
 private fun Card3ConnectionControls(
+    onPair: () -> Unit,
     onStartDirectly: () -> Unit
 ) {
     Card(
@@ -486,7 +747,7 @@ private fun Card3ConnectionControls(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutlinedButton(
-                onClick = { /* Emparejar con la PC */ },
+                onClick = onPair,
                 modifier = Modifier.height(42.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -651,6 +912,7 @@ private fun OpeningSunAnimation() {
 @Composable
 private fun HomeScreenPreview() {
     AliceTheme {
-        ScreenContent()
+        val connection = remember { AdbConnectionManager(LocalContext.current) }
+        ScreenContent(connection = connection, onPair = {})
     }
 }

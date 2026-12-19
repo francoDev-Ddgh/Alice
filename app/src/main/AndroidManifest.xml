@@ -40,6 +40,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Recibe el código de emparejamiento escrito en la notificación -->
+        <receiver
+            android:name=".pairing.PairingCodeReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>
