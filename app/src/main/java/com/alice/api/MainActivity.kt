@@ -11,11 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -238,16 +234,7 @@ private fun HomeScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Tarjeta 1: Estado de la conexión
-        Card1ServiceStatus(
-            state = state,
-            onToggleState = {
-                if (isConnected || isBusy) {
-                    connection.disconnect()
-                } else {
-                    scope.launch { connection.connect() }
-                }
-            }
-        )
+        Card1ServiceStatus(state = state)
 
         Card2ServiceControls(
             isServiceActive = isConnected,
@@ -267,24 +254,14 @@ private fun HomeScreen() {
 /**
  * Tarjeta 1:
  * - Parte izquierda: Sol brillando (conectado) o Nube (inactivo) dentro de un círculo.
- * - Texto a la derecha: estado, descripción y pista de acción.
- * Al tocar la tarjeta se conecta o se desconecta de los puertos ADB.
+ * - Texto a la derecha: estado, descripción y puerto de la conexión.
+ * Es solo informativa: las acciones están en las tarjetas 2 y 3.
  */
 @Composable
-private fun Card1ServiceStatus(
-    state: AdbConnectionState,
-    onToggleState: () -> Unit
-) {
+private fun Card1ServiceStatus(state: AdbConnectionState) {
     val isServiceActive = state is AdbConnectionState.Connected
     val isScanning = state is AdbConnectionState.Scanning
 
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = tween(150),
-        label = "pressScale"
-    )
     val iconScale by animateFloatAsState(
         targetValue = if (isServiceActive) 1f else 0.9f,
         animationSpec = tween(350),
@@ -306,24 +283,14 @@ private fun Card1ServiceStatus(
         else -> "Service Is Inactive"
     }
     val hintText = when (state) {
-        is AdbConnectionState.Connected -> "Puerto ${state.port} · Toca para detener"
+        is AdbConnectionState.Connected -> "Puerto ${state.port}"
         is AdbConnectionState.Scanning -> "Probando 5555 y 5554"
-        is AdbConnectionState.NotFound -> "Sin ADB en 5555 ni 5554 · Toca para reintentar"
-        is AdbConnectionState.Disconnected -> "Toca para iniciar"
+        is AdbConnectionState.NotFound -> "Sin ADB en 5555 ni 5554"
+        is AdbConnectionState.Disconnected -> "Sin conexión"
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clickable(
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                onClick = onToggleState
-            ),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
