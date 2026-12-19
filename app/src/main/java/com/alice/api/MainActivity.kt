@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -231,12 +232,7 @@ private fun HomeScreen() {
             onStopService = { isServiceActive = false }
         )
 
-        AliceCard(
-            height = 220.dp,
-            iconRes = R.drawable.ic_clouds,
-            title = "Historial",
-            description = "Consulta las últimas ejecuciones de Alice."
-        )
+        Card3ConnectionControls()
 
         AliceCard(
             height = 120.dp,
@@ -404,13 +400,10 @@ private fun Card2ServiceControls(
                     contentColor = Brown
                 )
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_sun_glowing),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                ActionButtonContent(
+                    text = "Iniciar Servicio",
+                    iconRes = R.drawable.ic_sun_glowing
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(text = "Iniciar Servicio", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
@@ -422,16 +415,94 @@ private fun Card2ServiceControls(
                 border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_clouds),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                ActionButtonContent(
+                    text = "Detener Servicio",
+                    iconRes = R.drawable.ic_clouds
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(text = "Detener Servicio", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
+}
+
+/**
+ * Tarjeta 3: opciones de conexión, con el mismo estilo de botones
+ * compactos que la tarjeta 2.
+ */
+@Composable
+private fun Card3ConnectionControls() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = { /* Emparejar con la PC */ },
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
+            ) {
+                ActionButtonContent(
+                    text = "Emparejar",
+                    iconRes = R.drawable.ic_settings
+                )
+            }
+
+            OutlinedButton(
+                onClick = { /* Iniciar conectado a la PC */ },
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
+            ) {
+                ActionButtonContent(
+                    text = "Iniciar Con Una PC",
+                    iconRes = R.drawable.ic_clouds
+                )
+            }
+
+            Button(
+                onClick = { /* Iniciar sin PC */ },
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoldDeep,
+                    contentColor = Brown
+                )
+            ) {
+                ActionButtonContent(
+                    text = "Iniciar Directamente",
+                    iconRes = R.drawable.ic_sun_glowing
+                )
+            }
+        }
+    }
+}
+
+/** Contenido común de los botones compactos: ícono + texto. */
+@Composable
+private fun RowScope.ActionButtonContent(text: String, iconRes: Int) {
+    Icon(
+        painter = painterResource(id = iconRes),
+        contentDescription = null,
+        modifier = Modifier.size(16.dp)
+    )
+    Spacer(modifier = Modifier.width(6.dp))
+    Text(text = text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
