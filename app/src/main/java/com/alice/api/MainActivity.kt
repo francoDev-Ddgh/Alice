@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -367,7 +368,7 @@ private fun Card1ServiceStatus(
 }
 
 /**
- * Tarjeta 2: control del servicio con dos botones a todo el ancho.
+ * Tarjeta 2: control del servicio con dos botones compactos alineados a la izquierda.
  * No lleva descripción, solo las acciones de iniciar y detener.
  */
 @Composable
@@ -389,15 +390,15 @@ private fun Card2ServiceControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Button(
                 onClick = onStartService,
                 enabled = !isServiceActive,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldDeep,
                     contentColor = Brown
@@ -406,29 +407,28 @@ private fun Card2ServiceControls(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_sun_glowing),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Iniciar Servicio", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = "Iniciar Servicio", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
 
             OutlinedButton(
                 onClick = onStopService,
                 enabled = isServiceActive,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
                 border = BorderStroke(1.5.dp, BrownSoft.copy(alpha = 0.5f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Brown)
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_clouds),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Detener Servicio", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = "Detener Servicio", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
