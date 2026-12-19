@@ -912,7 +912,8 @@ private fun OpeningSunAnimation() {
 @Composable
 private fun HomeScreenPreview() {
     AliceTheme {
-        val connection = remember { AdbConnectionManager(LocalContext.current) }
+        val context = LocalContext.current
+        val connection = remember { AdbConnectionManager(context) }
         ScreenContent(connection = connection, onPair = {})
     }
 }
