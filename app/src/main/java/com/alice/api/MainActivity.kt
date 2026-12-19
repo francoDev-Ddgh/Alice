@@ -47,10 +47,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +64,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -76,7 +77,11 @@ import com.alice.api.ui.theme.Gold
 import com.alice.api.ui.theme.GoldDeep
 import com.alice.api.ui.theme.GoldLight
 import com.alice.api.ui.theme.InactiveGray
+import java.net.InetSocketAddress
+import java.net.Socket
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -206,12 +211,24 @@ private fun TopHeaderBar() {
 
 /**
  * Pantalla principal con las tarjetas a todo el ancho:
- * - Tarjeta 1: estado del servicio (Sol o Nube) con el texto descriptivo.
- * - Tarjetas siguientes: secciones de la app con ícono, título y descripción.
+ * - Tarjeta 1: estado de la conexión ADB (Sol o Nube) con el texto descriptivo.
+ * - Tarjeta 2: iniciar/detener la conexión de la app.
+ * - Tarjeta 3: conexión directa o asistida por PC.
+ * - Tarjeta 4: información de la app.
  */
 @Composable
 private fun HomeScreen() {
-    var isServiceActive by remember { mutableStateOf(true) }
+    val connection = remember { AdbConnectionManager() }
+    val scope = rememberCoroutineScope()
+    val state = connection.state
+
+    val isConnected = state is AdbConnectionState.Connected
+    val isBusy = state is AdbConnectionState.Scanning
+
+    // Cierra el socket si la pantalla sale de composición.
+    DisposableEffect(Unit) {
+        onDispose { connection.disconnect() }
+    }
 
     Column(
         modifier = Modifier
@@ -220,40 +237,47 @@ private fun HomeScreen() {
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Tarjeta 1: Estado del servicio
+        // Tarjeta 1: Estado de la conexión
         Card1ServiceStatus(
-            isServiceActive = isServiceActive,
-            onToggleState = { isServiceActive = !isServiceActive }
+            state = state,
+            onToggleState = {
+                if (isConnected || isBusy) {
+                    connection.disconnect()
+                } else {
+                    scope.launch { connection.connect() }
+                }
+            }
         )
 
         Card2ServiceControls(
-            isServiceActive = isServiceActive,
-            onStartService = { isServiceActive = true },
-            onStopService = { isServiceActive = false }
+            isServiceActive = isConnected,
+            isBusy = isBusy,
+            onStartService = { scope.launch { connection.connect() } },
+            onStopService = { connection.disconnect() }
         )
 
-        Card3ConnectionControls()
-
-        AliceCard(
-            height = 120.dp,
-            iconRes = R.drawable.ic_settings,
-            title = "Preferencias",
-            description = "Personaliza el comportamiento del servicio."
+        Card3ConnectionControls(
+            onStartDirectly = { scope.launch { connection.connect() } }
         )
+
+        AboutCard()
     }
 }
 
 /**
  * Tarjeta 1:
- * - Parte izquierda: Sol brillando (activo) o Nube (inactivo) dentro de un círculo.
+ * - Parte izquierda: Sol brillando (conectado) o Nube (inactivo) dentro de un círculo.
  * - Texto a la derecha: estado, descripción y pista de acción.
- * Al tocar la tarjeta se conmuta entre estado activo e inactivo.
+ * Al tocar la tarjeta se conecta o se desconecta de los puertos ADB.
  */
 @Composable
 private fun Card1ServiceStatus(
-    isServiceActive: Boolean,
+    state: AdbConnectionState,
     onToggleState: () -> Unit
 ) {
+    val isServiceActive = state is AdbConnectionState.Connected
+    val isScanning = state is AdbConnectionState.Scanning
+
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -266,7 +290,27 @@ private fun Card1ServiceStatus(
         animationSpec = tween(350),
         label = "iconScale"
     )
-    val statusColor = if (isServiceActive) ActiveGreen else InactiveGray
+    val statusColor = when {
+        isServiceActive -> ActiveGreen
+        isScanning -> GoldDeep
+        else -> InactiveGray
+    }
+    val statusLabel = when {
+        isServiceActive -> "SERVICIO ACTIVO"
+        isScanning -> "CONECTANDO"
+        else -> "SERVICIO INACTIVO"
+    }
+    val statusText = when {
+        isServiceActive -> "Alice Service Is Running As Shell"
+        isScanning -> "Buscando conexión ADB..."
+        else -> "Service Is Inactive"
+    }
+    val hintText = when (state) {
+        is AdbConnectionState.Connected -> "Puerto ${state.port} · Toca para detener"
+        is AdbConnectionState.Scanning -> "Probando 5555 y 5554"
+        is AdbConnectionState.NotFound -> "Sin ADB en 5555 ni 5554 · Toca para reintentar"
+        is AdbConnectionState.Disconnected -> "Toca para iniciar"
+    }
 
     Card(
         modifier = Modifier
@@ -329,7 +373,7 @@ private fun Card1ServiceStatus(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isServiceActive) "SERVICIO ACTIVO" else "SERVICIO INACTIVO",
+                        text = statusLabel,
                         color = statusColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -340,11 +384,7 @@ private fun Card1ServiceStatus(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = if (isServiceActive) {
-                        "Alice Service Is Running As Shell"
-                    } else {
-                        "Service Is Inactive"
-                    },
+                    text = statusText,
                     color = Brown,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
@@ -354,7 +394,7 @@ private fun Card1ServiceStatus(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Toca para cambiar el estado",
+                    text = hintText,
                     color = BrownSoft,
                     fontSize = 12.sp
                 )
@@ -370,6 +410,7 @@ private fun Card1ServiceStatus(
 @Composable
 private fun Card2ServiceControls(
     isServiceActive: Boolean,
+    isBusy: Boolean,
     onStartService: () -> Unit,
     onStopService: () -> Unit
 ) {
@@ -391,7 +432,7 @@ private fun Card2ServiceControls(
         ) {
             Button(
                 onClick = onStartService,
-                enabled = !isServiceActive,
+                enabled = !isServiceActive && !isBusy,
                 modifier = Modifier.height(42.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -408,7 +449,7 @@ private fun Card2ServiceControls(
 
             OutlinedButton(
                 onClick = onStopService,
-                enabled = isServiceActive,
+                enabled = isServiceActive || isBusy,
                 modifier = Modifier.height(42.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -429,7 +470,9 @@ private fun Card2ServiceControls(
  * compactos que la tarjeta 2.
  */
 @Composable
-private fun Card3ConnectionControls() {
+private fun Card3ConnectionControls(
+    onStartDirectly: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -475,7 +518,7 @@ private fun Card3ConnectionControls() {
             }
 
             Button(
-                onClick = { /* Iniciar sin PC */ },
+                onClick = onStartDirectly,
                 modifier = Modifier.height(42.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -505,17 +548,11 @@ private fun RowScope.ActionButtonContent(text: String, iconRes: Int) {
     Text(text = text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 }
 
+/** Tarjeta 4: información de la aplicación. */
 @Composable
-private fun AliceCard(
-    height: Dp,
-    iconRes: Int,
-    title: String,
-    description: String
-) {
+private fun AboutCard() {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -525,9 +562,8 @@ private fun AliceCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -538,7 +574,7 @@ private fun AliceCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(id = iconRes),
+                        painter = painterResource(id = R.drawable.ic_sun_glowing),
                         contentDescription = null,
                         tint = GoldDeep,
                         modifier = Modifier.size(22.dp)
@@ -546,20 +582,109 @@ private fun AliceCard(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = title,
+                    text = "Acerca de",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = Brown
                 )
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
             Text(
-                text = description,
+                text = "Alice es un asistente del sistema que administra el servicio local y la conexión ADB del dispositivo.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = BrownSoft,
                 lineHeight = 20.sp
             )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Versión 1.0",
+                color = BrownSoft,
+                fontSize = 12.sp
+            )
         }
+    }
+}
+
+/** Puerto ADB por defecto y puerto alternativo que se prueban al conectar. */
+private const val DEFAULT_ADB_PORT = 5555
+private const val ALTERNATE_ADB_PORT = 5554
+
+/** Host local: la app se conecta al ADB del propio dispositivo. */
+private const val ADB_HOST = "127.0.0.1"
+private const val ADB_CONNECT_TIMEOUT_MS = 500
+
+/** Estado de la conexión de la app con los puertos ADB. */
+private sealed interface AdbConnectionState {
+    data object Disconnected : AdbConnectionState
+    data object Scanning : AdbConnectionState
+    data class Connected(val port: Int) : AdbConnectionState
+    data object NotFound : AdbConnectionState
+}
+
+/**
+ * Administra la conexión TCP de la app con adbd (no con el servidor adb).
+ * Por defecto prueba el puerto 5555 y, si no responde, el 5554.
+ */
+private class AdbConnectionManager {
+    var state by mutableStateOf<AdbConnectionState>(AdbConnectionState.Disconnected)
+        private set
+
+    private var socket: Socket? = null
+    private var requestId = 0
+
+    suspend fun connect(
+        ports: List<Int> = listOf(DEFAULT_ADB_PORT, ALTERNATE_ADB_PORT)
+    ) {
+        closeSocket()
+        val id = ++requestId
+        state = AdbConnectionState.Scanning
+
+        val result = withContext(Dispatchers.IO) {
+            ports.firstNotNullOfOrNull { port ->
+                val candidate = Socket()
+                val connected = runCatching {
+                    candidate.connect(
+                        InetSocketAddress(ADB_HOST, port),
+                        ADB_CONNECT_TIMEOUT_MS
+                    )
+                    candidate.tcpNoDelay = true
+                }.isSuccess
+                if (connected) {
+                    candidate to port
+                } else {
+                    runCatching { candidate.close() }
+                    null
+                }
+            }
+        }
+
+        // Si se pidió desconectar mientras se buscaba, se descarta el resultado.
+        if (id != requestId) {
+            runCatching { result?.first?.close() }
+            return
+        }
+
+        if (result == null) {
+            state = AdbConnectionState.NotFound
+        } else {
+            socket = result.first
+            state = AdbConnectionState.Connected(result.second)
+        }
+    }
+
+    fun disconnect() {
+        requestId++
+        closeSocket()
+        state = AdbConnectionState.Disconnected
+    }
+
+    private fun closeSocket() {
+        runCatching { socket?.close() }
+        socket = null
     }
 }
 
