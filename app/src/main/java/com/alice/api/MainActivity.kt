@@ -4,10 +4,12 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -262,16 +264,24 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
     val isServiceActive = state is AdbConnectionState.Connected
     val isScanning = state is AdbConnectionState.Scanning
 
-    val iconScale by animateFloatAsState(
-        targetValue = if (isServiceActive) 1f else 0.9f,
-        animationSpec = tween(350),
-        label = "iconScale"
+    val statusColor by animateColorAsState(
+        targetValue = when {
+            isServiceActive -> ActiveGreen
+            isScanning -> GoldDeep
+            else -> InactiveGray
+        },
+        animationSpec = tween(400),
+        label = "statusColor"
     )
-    val statusColor = when {
-        isServiceActive -> ActiveGreen
-        isScanning -> GoldDeep
-        else -> InactiveGray
-    }
+    val iconBackground by animateColorAsState(
+        targetValue = if (isServiceActive) {
+            Gold.copy(alpha = 0.28f)
+        } else {
+            BrownSoft.copy(alpha = 0.10f)
+        },
+        animationSpec = tween(400),
+        label = "iconBackground"
+    )
     val statusLabel = when {
         isServiceActive -> "SERVICIO ACTIVO"
         isScanning -> "CONECTANDO"
@@ -290,7 +300,9 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -308,24 +320,22 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isServiceActive) Gold.copy(alpha = 0.28f)
-                        else BrownSoft.copy(alpha = 0.10f)
-                    ),
+                    .background(iconBackground),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(
-                        id = if (isServiceActive) R.drawable.sun else R.drawable.clouds_real
-                    ),
-                    contentDescription = if (isServiceActive) "Sol brillando" else "Nube",
-                    modifier = Modifier
-                        .size(46.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                        }
-                )
+                Crossfade(
+                    targetState = isServiceActive,
+                    animationSpec = tween(400),
+                    label = "serviceIcon"
+                ) { active ->
+                    Image(
+                        painter = painterResource(
+                            id = if (active) R.drawable.sun else R.drawable.clouds_real
+                        ),
+                        contentDescription = if (active) "Sol brillando" else "Nube",
+                        modifier = Modifier.size(46.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -350,21 +360,33 @@ private fun Card1ServiceStatus(state: AdbConnectionState) {
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = statusText,
-                    color = Brown,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Normal
-                )
+                Crossfade(
+                    targetState = statusText,
+                    animationSpec = tween(300),
+                    label = "statusText"
+                ) { text ->
+                    Text(
+                        text = text,
+                        color = Brown,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Text(
-                    text = hintText,
-                    color = BrownSoft,
-                    fontSize = 12.sp
-                )
+                Crossfade(
+                    targetState = hintText,
+                    animationSpec = tween(300),
+                    label = "hintText"
+                ) { text ->
+                    Text(
+                        text = text,
+                        color = BrownSoft,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
     }
