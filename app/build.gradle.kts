@@ -58,7 +58,7 @@ dependencies {
     // Cliente ADB con emparejamiento inalámbrico (SPAKE2 + TLS).
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
     // Generación del certificado X.509 para el TLS del emparejamiento (licencia MIT).
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
     // Proveedor TLS 1.3 que usa libadb.
     implementation("org.conscrypt:conscrypt-android:2.5.3")
 
