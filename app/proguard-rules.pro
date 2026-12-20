@@ -14,3 +14,7 @@
 -dontwarn javax.annotation.**
 -keep class io.github.muntashirakon.adb.** { *; }
 -keep class org.conscrypt.** { *; }
+
+# BouncyCastle (MIT): referencia clases de JDK que no existen en Android
+-dontwarn org.bouncycastle.**
+-keep class org.bouncycastle.** { *; }
