@@ -5,3 +5,12 @@
 #-keepattributes SourceFile,LineNumberTable
 
 # Si usas una biblioteca que se rompe al ofuscar, añade aquí sus reglas -keep.
+
+# libadb-android, conscrypt y sun-security-android: referencias a APIs internas de Android
+-dontwarn android.sun.security.**
+-dontwarn sun.security.**
+-dontwarn org.conscrypt.**
+-dontwarn io.github.muntashirakon.**
+-dontwarn javax.annotation.**
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class org.conscrypt.** { *; }
