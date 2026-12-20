@@ -40,6 +40,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Arranca la conexión ADB inalámbrica: adb shell am broadcast -a com.alice.api.action.CONNECT -->
+        <receiver
+            android:name=".pairing.ConnectReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.alice.api.action.CONNECT" />
+            </intent-filter>
+        </receiver>
+
         <!-- Recibe el código de emparejamiento escrito en la notificación -->
         <receiver
             android:name=".pairing.PairingCodeReceiver"
