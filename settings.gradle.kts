@@ -17,6 +17,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // libadb-android y sun-security-android se publican en JitPack.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
