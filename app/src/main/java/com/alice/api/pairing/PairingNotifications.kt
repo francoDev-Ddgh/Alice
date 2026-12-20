@@ -23,6 +23,9 @@ private const val CHANNEL_ID = "pairing"
 private const val NOTIFICATION_ID = 1001
 private const val PREFS_NAME = "pairing"
 private const val PREF_LAST_CODE = "last_code"
+private const val PREF_HOST = "pair_host"
+private const val PREF_PORT = "pair_port"
+private const val STATUS_NOTIFICATION_ID = 1002
 
 /** Comprueba si la app puede publicar notificaciones en esta versión de Android. */
 fun hasNotificationPermission(context: Context): Boolean =
@@ -83,6 +86,16 @@ fun showPairingCodeNotification(context: Context, receivedCode: String? = null) 
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    if (receivedCode == null) {
+        PairingDiscovery.start(context) { host, port ->
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(PREF_HOST, host)
+                .putInt(PREF_PORT, port)
+                .apply()
+        }
+    }
+
     val notification = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_sun_glowing)
         .setContentTitle(
@@ -125,7 +138,21 @@ fun openWirelessDebuggingSettings(context: Context) {
         .recoverCatching { context.startActivity(fallback) }
 }
 
-/** Recibe el código que el usuario escribe en la notificación. */
+/** Muestra el resultado del emparejamiento. */
+fun postPairingStatus(context: Context, title: String, text: String) {
+    if (!hasNotificationPermission(context)) return
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_sun_glowing)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setAutoCancel(true)
+        .build()
+    manager.notify(STATUS_NOTIFICATION_ID, notification)
+}
+
+/** Recibe el código que el usuario escribe en la notificación y empareja en segundo plano. */
 class PairingCodeReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -136,12 +163,33 @@ class PairingCodeReceiver : BroadcastReceiver() {
             ?.takeIf { it.isNotEmpty() }
             ?: return
 
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(PREF_LAST_CODE, code)
-            .apply()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val host = prefs.getString(PREF_HOST, null)
+        val port = prefs.getInt(PREF_PORT, -1)
 
-        // Refresca la notificación confirmando el código capturado.
-        showPairingCodeNotification(context, receivedCode = code)
+        if (host == null || port <= 0) {
+            postPairingStatus(
+                context,
+                "No encontré el servicio",
+                "Abre Depuración inalámbrica > Emparejar dispositivo con código y vuelve a intentarlo."
+            )
+            return
+        }
+
+        val pending = goAsync()
+        Thread {
+            try {
+                val ok = AlicePairingManager.getInstance(context).pair(host, port, code)
+                if (ok) {
+                    postPairingStatus(context, "Emparejado", "Alice ya puede conectarse por depuración inalámbrica.")
+                } else {
+                    postPairingStatus(context, "Código incorrecto", "Revisa el código y el puerto, y vuelve a intentarlo.")
+                }
+            } catch (e: Exception) {
+                postPairingStatus(context, "Falló el emparejamiento", e.message ?: "Error desconocido")
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 }
